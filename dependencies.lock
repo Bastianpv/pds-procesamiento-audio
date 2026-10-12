@@ -1,0 +1,18 @@
+dependencies:
+  idf:
+    source:
+      type: idf
+    version: 6.1.0
+  thewesdev/inmp441:
+    component_hash: cc0abc80f92789bad0671bc2740a3a50c28bc1c3071833499a0045ad797fa043
+    dependencies: []
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    version: 0.0.3
+direct_dependencies:
+- idf
+- thewesdev/inmp441
+manifest_hash: eeb93edbae104b78bf26398f2680068a3f21abd5f88dc6127975244717d8da37
+target: esp32s3
+version: 3.0.0
