@@ -3,6 +3,13 @@ dependencies:
     source:
       type: idf
     version: 6.1.0
+  solderedelectronics/soldered-max98357a-esp-idf-component:
+    component_hash: b77ae9613f1bf282dd283f71936ddcea5ad2aba9ba283693fd5e6c1487801017
+    dependencies: []
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    version: 1.0.0
   thewesdev/inmp441:
     component_hash: cc0abc80f92789bad0671bc2740a3a50c28bc1c3071833499a0045ad797fa043
     dependencies: []
@@ -12,7 +19,8 @@ dependencies:
     version: 0.0.3
 direct_dependencies:
 - idf
+- solderedelectronics/soldered-max98357a-esp-idf-component
 - thewesdev/inmp441
-manifest_hash: eeb93edbae104b78bf26398f2680068a3f21abd5f88dc6127975244717d8da37
+manifest_hash: fbb3436321b490c4ab63295a08bd83b0718bf6bacdf60b7e3f0332583c5e2d4e
 target: esp32s3
 version: 3.0.0

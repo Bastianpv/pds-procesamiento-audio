@@ -15,3 +15,4 @@ dependencies:
   #   # All dependencies of `main` are public by default.
   #   public: true
   thewesdev/inmp441: ^0.0.3
+  solderedelectronics/soldered-max98357a-esp-idf-component: ^1.0.0
