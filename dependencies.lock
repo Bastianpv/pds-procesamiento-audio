@@ -1,26 +1,42 @@
 dependencies:
+  embedblocks/i2s_mic:
+    component_hash: 458dec70190babd106f7da35ee73144b9a65a42ee0d070fdbd50b0ff43ee92e1
+    dependencies:
+    - name: idf
+      require: private
+      version: '>=6.0,<6.1'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    targets:
+    - esp32
+    - esp32s3
+    - esp32c3
+    - esp32c6
+    version: 0.2.1
+  embedblocks/i2s_spk:
+    component_hash: 94d154f8dabf420574a6313c542f5155adacda47c688a23e312f2cf9562756ea
+    dependencies:
+    - name: idf
+      require: private
+      version: '>=6.0,<6.1'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    targets:
+    - esp32
+    - esp32s3
+    - esp32c3
+    - esp32c6
+    version: 0.1.3
   idf:
     source:
       type: idf
-    version: 6.1.0
-  solderedelectronics/soldered-max98357a-esp-idf-component:
-    component_hash: b77ae9613f1bf282dd283f71936ddcea5ad2aba9ba283693fd5e6c1487801017
-    dependencies: []
-    source:
-      registry_url: https://components.espressif.com/
-      type: service
-    version: 1.0.0
-  thewesdev/inmp441:
-    component_hash: cc0abc80f92789bad0671bc2740a3a50c28bc1c3071833499a0045ad797fa043
-    dependencies: []
-    source:
-      registry_url: https://components.espressif.com/
-      type: service
-    version: 0.0.3
+    version: 6.0.3
 direct_dependencies:
+- embedblocks/i2s_mic
+- embedblocks/i2s_spk
 - idf
-- solderedelectronics/soldered-max98357a-esp-idf-component
-- thewesdev/inmp441
-manifest_hash: fbb3436321b490c4ab63295a08bd83b0718bf6bacdf60b7e3f0332583c5e2d4e
+manifest_hash: 13e54ea005dbdd06278d228942234155db39ba2ec7ee2db078b146ff9d64c621
 target: esp32s3
 version: 3.0.0

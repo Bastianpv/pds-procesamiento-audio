@@ -14,5 +14,5 @@ dependencies:
   #   # `public` flag doesn't have an effect dependencies of the `main` component.
   #   # All dependencies of `main` are public by default.
   #   public: true
-  thewesdev/inmp441: ^0.0.3
-  solderedelectronics/soldered-max98357a-esp-idf-component: ^1.0.0
+  embedblocks/i2s_mic: ^0.2.1
+  embedblocks/i2s_spk: ^0.1.3
