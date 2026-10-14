@@ -135,7 +135,7 @@ void app_main(void)
     audio = heap_caps_malloc(TOTAL_SAMPLES * sizeof(int16_t), MALLOC_CAP_8BIT);
   if (!audio)
   {
-    ESP_LOGE(TAG, "Error al asignar memoria para el audio");
+    ESP_LOGE(TAG, "Error al asignar memoria para el audio.");
     return;
   }
 
