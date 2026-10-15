@@ -1,177 +1,125 @@
 #include <stdint.h>
-#include <stdlib.h>
 #include <string.h>
+
+#include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 
 #include "i2s_mic.h"
 #include "i2s_spk.h"
 
-#include "freertos/FreeRTOS.h"
-#include "freertos/task.h"
-#include "esp_log.h"
-#include "esp_err.h"
-#include "esp_heap_caps.h"
-
 static const char *TAG = "audio";
 
 #define SAMPLE_RATE 16000
-#define REC_SECONDS 5
-#define TOTAL_SAMPLES (SAMPLE_RATE * REC_SECONDS)
+#define BUFFER_FRAMES 480
 
-#define GAIN_SHIFT 14
-#define MIC_KEEP_SLOT 0
-
-// Pines micrófono
+// Micrófono
 #define MIC_GPIO_BCK 47
 #define MIC_GPIO_WS 45
 #define MIC_GPIO_DATA 46
 
-// Pines altavoz
+#define MIC_BITS_PER_SAMPLE 32
+#define MIC_CHANNEL_COUNT 2
+#define MIC_DMA_BUFFER_COUNT 6
+#define MIC_DMA_BUFFER_BYTES (BUFFER_FRAMES * MIC_CHANNEL_COUNT * (MIC_BITS_PER_SAMPLE / 8))
+
+static int32_t s_mic_buffer[BUFFER_FRAMES * MIC_CHANNEL_COUNT];
+
+// Altavoz
 #define SPK_GPIO_BCK 5
 #define SPK_GPIO_WS 6
 #define SPK_GPIO_DATA 7
 
-#define MIC_FRAMES 240
-#define MIC_BUF_BYTES (MIC_FRAMES * 2 * sizeof(int32_t))
-static int32_t s_mic_buffer[MIC_FRAMES * 2];
+#define SPK_BITS_PER_SAMPLE 16
+#define SPK_CHANNEL_COUNT 2
+#define SPK_DMA_BUFFER_COUNT 6
+#define SPK_DMA_BUFFER_SIZE 2048
 
-#define SPK_FRAMES 240
-#define SPK_BUF_BYTES (SPK_FRAMES * 2 * sizeof(int16_t))
-static int16_t s_spk_buffer[SPK_FRAMES * 2];
-static uint8_t s_silence[SPK_BUF_BYTES];
+static int16_t s_spk_buffer[BUFFER_FRAMES * SPK_CHANNEL_COUNT];
 
-// Grabación
-static void record(int16_t *buffer, size_t total_frames)
+static size_t convert_for_speaker(const int32_t *mic, size_t mic_bytes, int16_t *spk)
 {
-  size_t got = 0;
-  ESP_ERROR_CHECK(i2s_mic_start());
-  ESP_LOGI(TAG, "Grabando %d s...", REC_SECONDS);
-
-  while (got < total_frames)
+  size_t frames = mic_bytes / (MIC_CHANNEL_COUNT * sizeof(int32_t));
+  for (size_t i = 0; i < frames; i++)
   {
-    size_t read = 0;
-    esp_err_t ret = i2s_mic_read(s_mic_buffer, MIC_BUF_BYTES, &read, 1000);
+    int16_t s = (int16_t)(mic[MIC_CHANNEL_COUNT * i] >> 16);
+    spk[2 * i] = s;
+    spk[2 * i + 1] = s;
+  }
+  return frames * SPK_CHANNEL_COUNT * (SPK_BITS_PER_SAMPLE / 8);
+}
 
-    if (ret == ESP_ERR_TIMEOUT)
-      continue;
+// Task para grabar y reproducir audio
+static void record_play(void *arg)
+{
+  (void)arg;
+
+  while (1)
+  {
+    size_t bytes_read = 0;
+    esp_err_t ret = i2s_mic_read(s_mic_buffer, MIC_DMA_BUFFER_BYTES, &bytes_read, portMAX_DELAY);
     if (ret != ESP_OK)
     {
-      ESP_LOGW(TAG, "Error al leer del micrófono: %s", esp_err_to_name(ret));
-      break;
+      ESP_LOGE(TAG, "Error leyendo micrófono: %s", esp_err_to_name(ret));
+      vTaskDelay(pdMS_TO_TICKS(100));
+      continue;
     }
 
-    size_t frames = read / (2 * sizeof(int32_t));
-    for (size_t i = 0; i < frames && got < total_frames; i++)
+    size_t out_len = convert_for_speaker(s_mic_buffer, bytes_read, s_spk_buffer);
+    uint8_t *out = (uint8_t *)s_spk_buffer;
+
+    size_t sent = 0;
+    while (sent < out_len)
     {
-      int32_t v = s_mic_buffer[i * 2 + MIC_KEEP_SLOT] >> GAIN_SHIFT;
-      if (v > INT16_MAX)
-        v = INT16_MAX;
-      if (v < INT16_MIN)
-        v = INT16_MIN;
-      buffer[got++] = (int16_t)v;
+      size_t this_sent = 0;
+      ret = i2s_spk_send_buffer(out + sent, out_len - sent, &this_sent);
+      if (ret != ESP_OK && ret != ESP_ERR_TIMEOUT)
+      {
+        ESP_LOGE(TAG, "Error enviando a altavoz: %s", esp_err_to_name(ret));
+        break;
+      }
+      sent += this_sent;
+      if (this_sent == 0)
+        break;
     }
-  }
-
-  ESP_ERROR_CHECK(i2s_mic_stop());
-  ESP_LOGI(TAG, "Grabación finalizada (%u muestras, overflows: %lu).",
-           (unsigned)got, (unsigned long)i2s_mic_get_overflow_count());
-}
-
-static void spk_write(const void *data, size_t bytes)
-{
-  const uint8_t *p = (const uint8_t *)data;
-  size_t sent = 0;
-
-  while (sent < bytes)
-  {
-    size_t n = 0;
-    esp_err_t ret = i2s_spk_send_buffer((void *)(p + sent), bytes - sent, &n);
-    if (ret != ESP_OK && ret != ESP_ERR_TIMEOUT)
-    {
-      ESP_LOGW(TAG, "Error al reproducir: %s", esp_err_to_name(ret));
-      return;
-    }
-    sent += n;
-    if (n == 0)
-      return;
   }
 }
 
-// Reproducción
-static void play(const int16_t *buffer, size_t total_frames)
-{
-  size_t pos = 0;
-
-  ESP_ERROR_CHECK(i2s_spk_start());
-  ESP_LOGI(TAG, "Reproduciendo...");
-
-  while (pos < total_frames)
-  {
-    size_t frames = total_frames - pos;
-    if (frames > SPK_FRAMES)
-      frames = SPK_FRAMES;
-
-    for (size_t i = 0; i < frames; i++)
-    {
-      s_spk_buffer[i * 2] = buffer[pos + i];
-      s_spk_buffer[i * 2 + 1] = buffer[pos + i];
-    }
-
-    spk_write(s_spk_buffer, frames * 2 * sizeof(int16_t));
-    pos += frames;
-  }
-
-  for (int i = 0; i < 6; i++)
-    spk_write(s_silence, SPK_BUF_BYTES);
-
-  ESP_ERROR_CHECK(i2s_spk_stop());
-  ESP_LOGI(TAG, "Reproducción finalizada.");
-}
-
+// main
 void app_main(void)
 {
-  int16_t *audio = heap_caps_malloc(TOTAL_SAMPLES * sizeof(int16_t),
-                                    MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-  if (!audio)
-    audio = heap_caps_malloc(TOTAL_SAMPLES * sizeof(int16_t), MALLOC_CAP_8BIT);
-  if (!audio)
-  {
-    ESP_LOGE(TAG, "Error al asignar memoria para el audio.");
-    return;
-  }
-
   i2s_mic_config_t mic_cfg = {
       .sample_rate = SAMPLE_RATE,
-      .bits_per_sample = 32,
-      .channel_count = 2, // estéreo
+      .bits_per_sample = MIC_BITS_PER_SAMPLE,
+      .channel_count = MIC_CHANNEL_COUNT,
       .slot_mode = I2S_SLOT_MODE_STEREO,
       .gpio_bck = MIC_GPIO_BCK,
       .gpio_ws = MIC_GPIO_WS,
       .gpio_data = MIC_GPIO_DATA,
       .port = I2S_NUM_0,
-      .dma_buffer_count = 6,
-      .dma_buffer_size = MIC_BUF_BYTES};
+      .dma_buffer_count = MIC_DMA_BUFFER_COUNT,
+      .dma_buffer_size = MIC_DMA_BUFFER_BYTES};
 
   i2s_spk_config_t spk_cfg = {
       .sample_rate = SAMPLE_RATE,
-      .bits_per_sample = 16,
-      .channel_count = 2, // estéreo
+      .bits_per_sample = SPK_BITS_PER_SAMPLE,
+      .channel_count = SPK_CHANNEL_COUNT,
       .slot_mode = I2S_SLOT_MODE_STEREO,
       .gpio_bck = SPK_GPIO_BCK,
       .gpio_ws = SPK_GPIO_WS,
       .gpio_data = SPK_GPIO_DATA,
       .port = I2S_NUM_1,
-      .dma_buffer_count = 6,
-      .dma_buffer_size = SPK_BUF_BYTES,
-      .write_timeout = portMAX_DELAY,
+      .dma_buffer_count = SPK_DMA_BUFFER_COUNT,
+      .dma_buffer_size = SPK_DMA_BUFFER_SIZE,
+      .write_timeout_ms = portMAX_DELAY,
       .user_ctx = NULL};
 
   ESP_ERROR_CHECK(i2s_mic_init(&mic_cfg));
   ESP_ERROR_CHECK(i2s_spk_init(&spk_cfg));
 
-  while (1)
-  {
-    record(audio, TOTAL_SAMPLES);
-    play(audio, TOTAL_SAMPLES);
-    vTaskDelay(pdMS_TO_TICKS(1000));
-  }
+  ESP_ERROR_CHECK(i2s_mic_start());
+  ESP_ERROR_CHECK(i2s_spk_start());
+
+  xTaskCreate(record_play, TAG, 4096, NULL, 5, NULL);
+  vTaskDelete(NULL);
 }
