@@ -11,7 +11,7 @@
 static const char *TAG = "audio";
 
 #define SAMPLE_RATE 16000
-#define BUFFER_FRAMES 480
+#define BUFFER_FRAMES 160
 
 // Micrófono
 #define MIC_GPIO_BCK 47
@@ -20,7 +20,7 @@ static const char *TAG = "audio";
 
 #define MIC_BITS_PER_SAMPLE 32
 #define MIC_CHANNEL_COUNT 2
-#define MIC_DMA_BUFFER_COUNT 6
+#define MIC_DMA_BUFFER_COUNT 3
 #define MIC_DMA_BUFFER_BYTES (BUFFER_FRAMES * MIC_CHANNEL_COUNT * (MIC_BITS_PER_SAMPLE / 8))
 
 static int32_t s_mic_buffer[BUFFER_FRAMES * MIC_CHANNEL_COUNT];
@@ -32,8 +32,8 @@ static int32_t s_mic_buffer[BUFFER_FRAMES * MIC_CHANNEL_COUNT];
 
 #define SPK_BITS_PER_SAMPLE 16
 #define SPK_CHANNEL_COUNT 2
-#define SPK_DMA_BUFFER_COUNT 6
-#define SPK_DMA_BUFFER_SIZE 2048
+#define SPK_DMA_BUFFER_COUNT 3
+#define SPK_DMA_BUFFER_SIZE (BUFFER_FRAMES * SPK_CHANNEL_COUNT * 2)
 
 static int16_t s_spk_buffer[BUFFER_FRAMES * SPK_CHANNEL_COUNT];
 
