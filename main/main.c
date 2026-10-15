@@ -76,7 +76,7 @@ static void record(int16_t *buffer, size_t total_frames)
            (unsigned)got, (unsigned long)i2s_mic_get_overflow_count());
 }
 
-static void spk_write_all(const void *data, size_t bytes)
+static void spk_write(const void *data, size_t bytes)
 {
   const uint8_t *p = (const uint8_t *)data;
   size_t sent = 0;
@@ -116,12 +116,12 @@ static void play(const int16_t *buffer, size_t total_frames)
       s_spk_buffer[i * 2 + 1] = buffer[pos + i];
     }
 
-    spk_write_all(s_spk_buffer, frames * 2 * sizeof(int16_t));
+    spk_write(s_spk_buffer, frames * 2 * sizeof(int16_t));
     pos += frames;
   }
 
   for (int i = 0; i < 6; i++)
-    spk_write_all(s_silence, SPK_BUF_BYTES);
+    spk_write(s_silence, SPK_BUF_BYTES);
 
   ESP_ERROR_CHECK(i2s_spk_stop());
   ESP_LOGI(TAG, "Reproducción finalizada.");
