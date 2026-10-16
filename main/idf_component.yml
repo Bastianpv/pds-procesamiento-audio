@@ -2,7 +2,7 @@
 dependencies:
   ## Required IDF version
   idf:
-    version: '>=4.1.0'
+    version: ">=4.1.0"
   # # Put list of dependencies here
   # # For components maintained by Espressif:
   # component: "~1.0.0"
@@ -16,3 +16,4 @@ dependencies:
   #   public: true
   embedblocks/i2s_mic: ^0.2.1
   embedblocks/i2s_spk: ^0.2.0
+  esp-idf-lib/ads111x: "^1.1.14"

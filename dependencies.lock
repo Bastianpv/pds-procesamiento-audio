@@ -29,6 +29,72 @@ dependencies:
     - esp32c3
     - esp32c6
     version: 0.2.0
+  esp-idf-lib/ads111x:
+    component_hash: fd18497adfb7210d750188986bc7cebc048db36abb64fdbe7216d4536083c4a2
+    dependencies:
+    - name: esp-idf-lib/esp_idf_lib_helpers
+      registry_url: https://components.espressif.com
+      require: private
+      version: '*'
+    - name: esp-idf-lib/i2cdev
+      registry_url: https://components.espressif.com
+      require: private
+      version: '*'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    targets:
+    - esp32
+    - esp32c2
+    - esp32c3
+    - esp32c5
+    - esp32c6
+    - esp32c61
+    - esp32h2
+    - esp32p4
+    - esp32s2
+    - esp32s3
+    version: 1.1.14
+  esp-idf-lib/esp_idf_lib_helpers:
+    component_hash: 689853bb8993434f9556af0f2816e808bf77b5d22100144b21f3519993daf237
+    dependencies: []
+    source:
+      registry_url: https://components.espressif.com
+      type: service
+    targets:
+    - esp32
+    - esp32c2
+    - esp32c3
+    - esp32c5
+    - esp32c6
+    - esp32c61
+    - esp32h2
+    - esp32p4
+    - esp32s2
+    - esp32s3
+    version: 1.4.0
+  esp-idf-lib/i2cdev:
+    component_hash: ad8981cc64533dcaced5107d72e42bcebe79345e194e82795792af531b300ce3
+    dependencies:
+    - name: esp-idf-lib/esp_idf_lib_helpers
+      registry_url: https://components.espressif.com
+      require: private
+      version: '*'
+    source:
+      registry_url: https://components.espressif.com
+      type: service
+    targets:
+    - esp32
+    - esp32c2
+    - esp32c3
+    - esp32c5
+    - esp32c6
+    - esp32c61
+    - esp32h2
+    - esp32p4
+    - esp32s2
+    - esp32s3
+    version: 2.1.2
   idf:
     source:
       type: idf
@@ -36,7 +102,8 @@ dependencies:
 direct_dependencies:
 - embedblocks/i2s_mic
 - embedblocks/i2s_spk
+- esp-idf-lib/ads111x
 - idf
-manifest_hash: 20f6b501b8e289a381b4b2c4e6fa771ec2d115ffa2c33224324e25eff21d8043
+manifest_hash: a6c8f11ca26574873a43edea1a1cd94e95d79dd1b89386b1406534af8a7d2c57
 target: esp32s3
 version: 3.0.0
