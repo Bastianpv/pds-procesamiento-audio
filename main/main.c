@@ -43,33 +43,51 @@ static int16_t s_spk_buffer[BUFFER_FRAMES * SPK_CHANNEL_COUNT];
 #define ADS_GPIO_SDA 8
 #define ADS_GPIO_SCL 9
 
-// Rango ±4.096 V -> 32768 cuentas. Con el pot alimentado a 3.3 V:
-// raw_max = 3.3 / 4.096 * 32768 ≈ 26400
 #define POT_RAW_MAX 26400.0f
-#define POT_DEADZONE 0.02f // por debajo de esto, silencio
-#define GAIN_MAX 4.0f      // ganancia máxima (lineal)
-#define GAIN_ONE_Q10 1024  // 1.0 en Q10
+#define POT_DEADZONE 0.02f
+#define GAIN_ONE_Q10 1024
 #define GAIN_FILTER_ALPHA 0.2f
 
+#define ECHO_MAX_DELAY_MS 500
+#define ECHO_MAX_SAMPLES (SAMPLE_RATE * ECHO_MAX_DELAY_MS / 1000)
+#define ECHO_BUF_LEN 8192
+#define ECHO_BUF_MASK (ECHO_BUF_LEN - 1)
+#define ECHO_ALPHA_Q10 614
+
 static i2c_dev_t s_ads;
-static volatile int32_t s_gain_q10 = GAIN_ONE_Q10; // ganancia inicial 1.0
+static volatile int32_t s_gain_q10 = GAIN_ONE_Q10;
+
+static int16_t s_echo_buf[ECHO_BUF_LEN];
+static uint32_t s_echo_wr = 0;
+static volatile int32_t s_echo_delay = 0;
 
 static size_t convert_for_speaker(const int32_t *mic, size_t mic_bytes, int16_t *spk)
 {
   size_t frames = mic_bytes / (MIC_CHANNEL_COUNT * sizeof(int32_t));
-  int32_t gain = s_gain_q10; // lectura única por bloque
+  int32_t gain = s_gain_q10;
+  int32_t D = s_echo_delay; // lectura única por bloque
 
   for (size_t i = 0; i < frames; i++)
   {
-    int32_t s = mic[MIC_CHANNEL_COUNT * i] >> 16;
-    s = (s * gain) >> 10;
-    if (s > INT16_MAX)
-      s = INT16_MAX;
-    else if (s < INT16_MIN)
-      s = INT16_MIN;
+    int32_t x = mic[MIC_CHANNEL_COUNT * i] >> 16;
+    x = (x * gain) >> 10;
+    if (x > INT16_MAX)
+      x = INT16_MAX;
+    else if (x < INT16_MIN)
+      x = INT16_MIN;
 
-    spk[2 * i] = (int16_t)s;
-    spk[2 * i + 1] = (int16_t)s;
+    s_echo_buf[s_echo_wr & ECHO_BUF_MASK] = (int16_t)x;
+    int32_t xd = (D > 0) ? s_echo_buf[(s_echo_wr - (uint32_t)D) & ECHO_BUF_MASK] : 0;
+    s_echo_wr++;
+
+    int32_t y = x + ((xd * ECHO_ALPHA_Q10) >> 10);
+    if (y > INT16_MAX)
+      y = INT16_MAX;
+    else if (y < INT16_MIN)
+      y = INT16_MIN;
+
+    spk[2 * i] = (int16_t)y;
+    spk[2 * i + 1] = (int16_t)y;
   }
   return frames * SPK_CHANNEL_COUNT * (SPK_BITS_PER_SAMPLE / 8);
 }
@@ -89,11 +107,11 @@ static esp_err_t ads_init(void)
   return ESP_OK;
 }
 
-// Task que lee el potenciómetro y actualiza la ganancia
+// Task que lee el potenciómetro y actualiza el retardo del eco
 static void gain_task(void *arg)
 {
   (void)arg;
-  float filt = (float)s_gain_q10 / GAIN_ONE_Q10;
+  float filt = 0.0f; // retardo filtrado (muestras)
 
   while (1)
   {
@@ -107,9 +125,9 @@ static void gain_task(void *arg)
       if (n > 1.0f)
         n = 1.0f;
 
-      float target = (n < POT_DEADZONE) ? 0.0f : n * n * GAIN_MAX;
+      float target = (n < POT_DEADZONE) ? 0.0f : n * ECHO_MAX_SAMPLES;
       filt += GAIN_FILTER_ALPHA * (target - filt); // suavizado
-      s_gain_q10 = (int32_t)(filt * GAIN_ONE_Q10);
+      s_echo_delay = (int32_t)filt;
     }
     else
     {
